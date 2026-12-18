@@ -1211,6 +1211,15 @@ if env["ninja"]:
         ninja_stem = os.path.splitext(os.path.basename(env["ninja_file"]))[0]
         env["NINJA_DIR"] = "#/.ninja_" + ninja_stem.removeprefix("build_")
     env.Tool("ninja", env["ninja_file"])
+    # SCE: a ninja-mode run only writes the ninja file, but SCons still records every target it
+    # visits as built: a changed header gets its new timestamp with the old content hash. In the
+    # .sconsign shared with the plain scons builds, those records made a release template build
+    # skip objects after a header changed (build 650 shipped a sentry module compiled for 649).
+    # So a ninja-mode run keeps its records in its own file, which nothing reads for a build decision.
+    # The scons daemon (--disable-ninja) does real builds and already has its own file, set by the tool.
+    if not GetOption("disable_ninja"):
+        ninja_stem = os.path.splitext(os.path.basename(env["ninja_file"]))[0]
+        env.SConsignFile(env.Dir(env.get("NINJA_DIR", "#/.ninja")).File(ninja_stem + ".gen.sconsign").abspath)
 
 # Threads
 if env["threads"]:
